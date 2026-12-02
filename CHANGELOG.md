@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.10.0](https://github.com/Sivan757/dsh-plugin-session-fleet/compare/dsh-plugin-session-fleet-v0.9.1...dsh-plugin-session-fleet-v0.10.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* slim Fleet API to conversation-only views and plain-text rendering
+
+### Features
+
+* slim Fleet API to conversation-only views and plain-text rendering ([92225e2](https://github.com/Sivan757/dsh-plugin-session-fleet/commit/92225e2dbeb550af01b611fe476f7fd4dc4f1d2b))
+
 ## [0.9.1](https://github.com/Sivan757/dsh-plugin-session-fleet/compare/dsh-plugin-session-fleet-v0.9.0...dsh-plugin-session-fleet-v0.9.1) (2026-11-28)
 
 

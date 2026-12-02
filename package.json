@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-session-fleet",
   "description": "Session Fleet: discover and inspect DSH sessions, create independent conversations, and coordinate work across sessions.",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "icon": "./icon.png",
   "type": "module",
   "license": "MIT",
