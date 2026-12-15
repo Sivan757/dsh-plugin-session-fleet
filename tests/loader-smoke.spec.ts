@@ -2,9 +2,10 @@
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { mountAgentLoopTestDependencies, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import AgentDefaultModel from '@deepseek-ai/dsh-agent-default-model'
 import SessionController from '@deepseek-ai/dsh-api-session-controller'
+import TypertGateway from '@deepseek-ai/dsh-api-gateway'
 import RemoteAccess from '@deepseek-ai/dsh-api-remote-access'
 import FsLocal from '@deepseek-ai/dsh-fs-local'
 import Storage from '@deepseek-ai/dsh-storage'
@@ -17,7 +18,7 @@ import { SessionId } from '@deepseek-ai/dsh-session'
 import { ToolCallId, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -34,7 +35,7 @@ afterEach(async () => {
 })
 
 it('loads the configured fleet with real workspace creation, delivery, inspection, and teardown', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'fleet-loader-smoke-'))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'fleet-loader-smoke-')))
   cleanups.push(() => rm(root, { recursive: true, force: true }))
   const cwd = join(root, 'workspace')
   const explicitCwd = join(root, 'explicit')
@@ -48,7 +49,7 @@ it('loads the configured fleet with real workspace creation, delivery, inspectio
       await mountAgentLoopTestDependencies(test)
       await test.plugin(jsonlPersistencePlugin, { root: join(root, 'sessions') })
       await test.plugin(SessionQuery, { path: ':memory:', openAt: 'first-search' })
-      await test.plugin(AgentLoop, { agents: [] })
+      await test.plugin(AgentLoop, {})
       test.get('llm')!.registerAdapter(['mock'], new MockAdapter([]))
       // Image uploads and GUI receipt transport are outside this text-only test.
       test.provide('attachments', {
@@ -57,6 +58,8 @@ it('loads the configured fleet with real workspace creation, delivery, inspectio
       test.provide('fileUploads', { registerAgentResolver: () => () => {} } as never)
     }
   }
+  provideWorkingDirectoryFixture(ctx, cwd)
+  ctx.provide('connection', { fetch: { register: () => () => {} } } as never)
   await ctx.plugin(Loader)
   Object.assign(ctx.loader.builtins, {
     runtime,
@@ -68,6 +71,7 @@ it('loads the configured fleet with real workspace creation, delivery, inspectio
     access: RemoteAccess,
     filesystem: FsLocal,
     'default-model': AgentDefaultModel,
+    'typert-gateway': TypertGateway,
     controller: SessionController,
     fleet
   })
@@ -88,7 +92,12 @@ it('loads the configured fleet with real workspace creation, delivery, inspectio
   expect(workspace.sessionIds).toContain(caller.id)
   let call = 0
   const execute = async (name: string, args: unknown, agent = caller, expectError = false) => {
-    const result = await ctx.tools.execute({ callId: ToolCallId('smoke-' + ++call), name, arguments: args, signal: new AbortController().signal, agent })
+    const batch = await ctx.tools.execute({
+      calls: [{ type: 'tool-call', id: ToolCallId('smoke-' + ++call), name, arguments: JSON.stringify(args) }],
+      signal: new AbortController().signal,
+      agent
+    })
+    const result = batch.results[0]!.result
     const text = result.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('')
     if (expectError) expect(result.isError, text).toBe(true)
     else expect(result.isError, text).not.toBe(true)

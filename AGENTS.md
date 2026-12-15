@@ -24,7 +24,7 @@ pnpm run check:refactor   # host support window + typecheck + lint + prettier
 
 ## Host compatibility
 
-Every host pin carries the support window `>=0.2.0-rc.2 <0.3.0-0`; only `devDependencies` carry an exact build baseline. The harness evaluates these ranges against the running dsh version and marks a mismatched plugin abnormal in its own manager.
+Every host pin carries the support window `>=0.3.0-rc.1 <0.4.0-0`; only `devDependencies` carry an exact build baseline. The harness evaluates these ranges against the running dsh version and marks a mismatched plugin abnormal in its own manager.
 
 `@deepseek-ai/dsh-brand` must stay a peer, never a dependency. Its `BRAND` is a `unique symbol`, so a second physical copy makes `SessionId` and `WorkspaceId` refuse to satisfy `Branded<string>`, and the type errors name the brand rather than the duplicate install.
 

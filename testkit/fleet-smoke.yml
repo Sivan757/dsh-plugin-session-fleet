@@ -21,6 +21,8 @@
   config:
     provider: mock
     model: mock
+- id: typert-gateway
+  name: cordis:typert-gateway
 - id: controller
   name: cordis:controller
 - id: fleet
