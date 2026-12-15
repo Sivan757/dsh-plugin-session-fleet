@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.11.0](https://github.com/Sivan757/dsh-plugin-session-fleet/compare/dsh-plugin-session-fleet-v0.10.0...dsh-plugin-session-fleet-v0.11.0) (2026-12-15)
+
+
+### ⚠ BREAKING CHANGES
+
+* DSH 0.2.x is no longer supported.
+
+### Features
+
+* require DSH 0.3 and drop 0.2 support ([#24](https://github.com/Sivan757/dsh-plugin-session-fleet/issues/24)) ([7f8822c](https://github.com/Sivan757/dsh-plugin-session-fleet/commit/7f8822cadfd76ae0e03e189ba3fc1fbfe1f1a57c))
+
 ## [0.10.0](https://github.com/Sivan757/dsh-plugin-session-fleet/compare/dsh-plugin-session-fleet-v0.9.1...dsh-plugin-session-fleet-v0.10.0) (2026-12-02)
 
 
