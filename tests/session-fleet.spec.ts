@@ -49,7 +49,7 @@ async function setup(config: fleet.Config = {}, script: ConstructorParameters<ty
   roots.push(cwd)
   await ctx.plugin(JsonlSessionPersistence, { root: storageRoot })
   await ctx.plugin(SqliteSessionQuery, { path: ':memory:', openAt: 'never' })
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
   ctx.llm.registerAdapter(['mock'], new MockAdapter(script))
   const lead = await ctx.agentLoop.create(SessionId('fleet-lead'), { provider: 'mock', model: 'mock' }, { cwd })
   const other = await ctx.agentLoop.create(SessionId('fleet-other'), { provider: 'mock', model: 'mock' }, { cwd })
@@ -82,14 +82,13 @@ async function setup(config: fleet.Config = {}, script: ConstructorParameters<ty
   return { ctx, lead, other, foreign, fleetFiber }
 }
 
-function execute(ctx: Context, agent: Agent | undefined, name: string, args: unknown, signal: AbortSignal = SIGNAL) {
-  return ctx.tools.execute({
-    callId: ToolCallId(`fleet-call-${++callNumber}`),
-    name,
-    arguments: args,
+async function execute(ctx: Context, agent: Agent | undefined, name: string, args: unknown, signal: AbortSignal = SIGNAL) {
+  const batch = await ctx.tools.execute({
+    calls: [{ type: 'tool-call', id: ToolCallId(`fleet-call-${++callNumber}`), name, arguments: JSON.stringify(args) }],
     signal,
     ...(agent === undefined ? {} : { agent })
   })
+  return batch.results[0]!.result
 }
 
 function text(result: Awaited<ReturnType<typeof execute>>): string {

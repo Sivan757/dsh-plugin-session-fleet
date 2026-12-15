@@ -104,6 +104,15 @@ function parse(text: string): unknown {
   }
 }
 
+/** Read the PTC dispatch the runtime records outside the typed session event map. */
+function ptcDispatch(event: SessionEvent): { name: string; arguments: unknown; isError: boolean; content: unknown } | undefined {
+  const generic: { readonly type: string; readonly data: unknown } = event
+  if (generic.type !== 'tool/ptc-dispatch') return undefined
+  const data = record(generic.data)
+  if (data === undefined || typeof data.name !== 'string') return undefined
+  return { name: data.name, arguments: data.arguments, isError: data.isError === true, content: data.content }
+}
+
 /** Reuse native send outcomes so either side of a proposal can prove its own acceptance. */
 function sentAcceptance(history: readonly SessionEvent[], target: SessionId, proposalId: string): boolean {
   const matches = (value: unknown) => {
@@ -111,16 +120,25 @@ function sentAcceptance(history: readonly SessionEvent[], target: SessionId, pro
     const message = record(args?.message)
     return args?.session_id === target && message?.kind === 'accept' && message.reply_to === proposalId
   }
-  const admitted = (content: readonly ContentBlock[]) => {
-    const receipt = record(parse(content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('')))
+  const admitted = (content: unknown) => {
+    if (!Array.isArray(content)) return false
+    const text = content
+      .flatMap(block => {
+        const value = record(block)
+        return value?.type === 'text' && typeof value.text === 'string' ? [value.text] : []
+      })
+      .join('')
+    const receipt = record(parse(text))
     return receipt?.sessionId === target && typeof receipt.messageId === 'string'
   }
   const direct = new Set<string>()
   for (const event of history) {
     if (event.type === 'tool/call' && event.data.name === 'send_to_session' && matches(parse(event.data.arguments))) direct.add(event.data.callId)
     else if (event.type === 'tool/result' && direct.has(event.data.message.toolCallId) && !event.data.message.isError && admitted(event.data.message.content)) return true
-    else if (event.type === 'tool/ptc-dispatch' && event.data.name === 'send_to_session' && !event.data.isError && matches(event.data.arguments) && admitted(event.data.content))
-      return true
+    else {
+      const dispatch = ptcDispatch(event)
+      if (dispatch !== undefined && dispatch.name === 'send_to_session' && !dispatch.isError && matches(dispatch.arguments) && admitted(dispatch.content)) return true
+    }
   }
   return false
 }

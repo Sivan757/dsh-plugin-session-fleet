@@ -70,7 +70,7 @@ Terminal alternative: `dsh plugin --profile <name> add dsh-plugin-session-fleet`
 
 ## Compatibility
 
-The plugin declares the host window `>=0.2.0-rc.2 <0.3.0-0`. The build and test baseline is 0.2.1-rc.2 with Cordis 4.0.5 on Node.js 22 or later.
+The plugin requires DSH `>=0.3.0-rc.1 <0.4.0-0`; it does not run on 0.2.x. The build and test baseline is 0.3.0-rc.1 with Cordis 4.2.0 on Node.js 22 or later.
 
 Fleet needs a profile that provides `sessionController` and `workspaceRegistry`, which the desktop and web templates carry. A headless template does not, and the plugin stays pending there. Subagent sessions are hidden by default and delivery to them is always refused. Cross-workspace delivery is off unless `allowCrossWorkspace` is set.
 

@@ -71,7 +71,7 @@
 
 ## 兼容范围
 
-插件声明宿主窗口 `>=0.2.0-rc.2 <0.3.0-0`。构建与测试基线是 0.2.1-rc.2、Cordis 4.0.5、Node.js 22 或更高。
+插件要求 DSH `>=0.3.0-rc.1 <0.4.0-0`，**不支持 0.2.x**。构建与测试基线是 0.3.0-rc.1、Cordis 4.2.0、Node.js 22 或更高。
 
 Fleet 需要 profile 提供 `sessionController` 和 `workspaceRegistry`，桌面与 Web 模板含这两个服务；headless 模板没有，插件会停在 pending。子代理会话默认隐藏，投递给子代理在任何配置下都被拒绝。跨工作区投递默认关闭，除非设置 `allowCrossWorkspace`。
 
