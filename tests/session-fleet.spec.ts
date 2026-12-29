@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { ToolCallId, createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import { SessionId, SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session'
@@ -51,9 +51,9 @@ async function setup(config: fleet.Config = {}, script: ConstructorParameters<ty
   await ctx.plugin(SqliteSessionQuery, { path: ':memory:', openAt: 'never' })
   await ctx.plugin(AgentLoop, {})
   ctx.llm.registerAdapter(['mock'], new MockAdapter(script))
-  const lead = await ctx.agentLoop.create(SessionId('fleet-lead'), { provider: 'mock', model: 'mock' }, { cwd })
-  const other = await ctx.agentLoop.create(SessionId('fleet-other'), { provider: 'mock', model: 'mock' }, { cwd })
-  const foreign = await ctx.agentLoop.create(SessionId('fleet-foreign'), { provider: 'mock', model: 'mock' }, { cwd: '/somewhere-else' })
+  const lead = await createTestAgent(ctx, SessionId('fleet-lead'), { provider: 'mock', model: 'mock' }, { cwd })
+  const other = await createTestAgent(ctx, SessionId('fleet-other'), { provider: 'mock', model: 'mock' }, { cwd })
+  const foreign = await createTestAgent(ctx, SessionId('fleet-foreign'), { provider: 'mock', model: 'mock' }, { cwd: '/somewhere-else' })
   const notFound = (sessionId: SessionId) => ({ error: new RemoteError('session/not-found', `session "${sessionId}" not found`, { sessionId }) })
   const stub = {
     resolveAgent: vi.fn(async (sessionId: SessionId) => {
@@ -71,7 +71,7 @@ async function setup(config: fleet.Config = {}, script: ConstructorParameters<ty
       }))
     })),
     create: vi.fn(async (request: { cwd?: string }) => {
-      const created = await ctx.agentLoop.create(SessionId(`fleet-new-${ctx.agents.list().length}`), { provider: 'mock', model: 'mock' }, { cwd: request.cwd ?? cwd })
+      const created = await createTestAgent(ctx, SessionId(`fleet-new-${ctx.agents.list().length}`), { provider: 'mock', model: 'mock' }, { cwd: request.cwd ?? cwd })
       return { sessionId: created.id }
     }),
     projections: vi.fn(async () => undefined)
@@ -441,7 +441,7 @@ describe('plugin lifecycle and registration', () => {
     expect(prompt).toContain('list_sessions')
     expect(prompt).toContain(lead.id)
 
-    const late = await ctx.agentLoop.create(SessionId('fleet-late'), { provider: 'mock', model: 'mock' }, { cwd: lead.session.header.cwd })
+    const late = await createTestAgent(ctx, SessionId('fleet-late'), { provider: 'mock', model: 'mock' }, { cwd: lead.session.header.cwd })
     expect(ctx.tools.get('inspect_session', scopeOf(late.ctx))).toBeDefined()
 
     await fleetFiber.dispose()

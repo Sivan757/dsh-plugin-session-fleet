@@ -2,7 +2,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { createTestAgent, mountAgentLoopTestDependencies, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import AgentDefaultModel from '@deepseek-ai/dsh-agent-default-model'
 import SessionController from '@deepseek-ai/dsh-api-session-controller'
 import TypertGateway from '@deepseek-ai/dsh-api-gateway'
@@ -127,14 +127,16 @@ it('loads the configured fleet with real workspace creation, delivery, inspectio
   await execute('send_to_session', { session_id: second.sessionId, message: 'loader smoke message' })
   await ctx.agents.get(SessionId(second.sessionId))!.whenIdle()
 
-  const child = await ctx.agentLoop.create(SessionId('smoke-child'), { provider: 'mock', model: 'mock', cwd, origin: 'subagent', parentSessionId: caller.id })
+  const child = (
+    await ctx.agents.create({ sessionId: SessionId('smoke-child'), agentOptions: { provider: 'mock', model: 'mock' }, meta: { cwd, origin: 'subagent', parentSession: caller.id } })
+  ).agent
   child.followup(createUserMessage({ content: [{ type: 'text', text: 'loader smoke message' }], source: { kind: 'user' } }))
   await child.whenIdle()
 
-  const listed = await execute('list_sessions', { cwd: workspace.path, limit: 1 })
+  const listed = await execute('list_sessions', { cwd: cwd, limit: 1 })
   expect(listed.sessions).toHaveLength(1)
   expect(listed.hasMore).toBe(true)
-  const listedAgain = await execute('list_sessions', { cwd: workspace.path, limit: 1, offset: listed.nextOffset })
+  const listedAgain = await execute('list_sessions', { cwd: cwd, limit: 1, offset: listed.nextOffset })
   expect(listedAgain.sessions[0].sessionId).not.toBe(listed.sessions[0].sessionId)
 
   // Cold archived session inspection without waking the agent
@@ -184,7 +186,7 @@ it('loads the configured fleet with real workspace creation, delivery, inspectio
       }
     ])
   )
-  const reader = await ctx.agentLoop.create(SessionId('fleet-native-reader'), { provider: 'fleet-native-details', model: 'mock' }, { cwd: workspace.path })
+  const reader = await createTestAgent(ctx, SessionId('fleet-native-reader'), { provider: 'fleet-native-details', model: 'mock' }, { cwd })
   reader.followup(createUserMessage({ content: [{ type: 'text', text: 'Inspect the selected archived session.' }], source: { kind: 'user' } }))
   await reader.whenIdle()
   expect(nativeSteps).toHaveLength(3)
@@ -194,7 +196,7 @@ it('loads the configured fleet with real workspace creation, delivery, inspectio
   // Bilateral coordination: propose -> accept -> complete
   const ownerId = SessionId('coord-owner')
   const reviewerId = SessionId('coord-reviewer')
-  const sharedFile = join(workspace.path, 'coordination-proof.txt')
+  const sharedFile = join(cwd, 'coordination-proof.txt')
   const observed = Promise.withResolvers<void>()
   const receivedCoordination = (options: import('@deepseek-ai/dsh-llm').GenerateOptions) => {
     const message = options.messages.findLast(item => item.role === 'user' && item.source.kind === 'session-fleet')
@@ -207,7 +209,7 @@ it('loads the configured fleet with real workspace creation, delivery, inspectio
   ctx.llm.registerAdapter(
     ['coord-owner'],
     new MockAdapter([
-      toolCallResponse('coord-discover', 'list_sessions', { cwd: workspace.path }),
+      toolCallResponse('coord-discover', 'list_sessions', { cwd }),
       () => toolCallResponse('coord-inspect', 'inspect_session', { session_id: reviewerId }),
       () =>
         toolCallResponse('coord-propose', 'send_to_session', {
@@ -262,8 +264,8 @@ it('loads the configured fleet with real workspace creation, delivery, inspectio
       }
     ])
   )
-  const owner = await ctx.agentLoop.create(ownerId, { provider: 'coord-owner', model: 'mock' }, { cwd: workspace.path })
-  const reviewer = await ctx.agentLoop.create(reviewerId, { provider: 'coord-reviewer', model: 'mock' }, { cwd: workspace.path })
+  const owner = await createTestAgent(ctx, ownerId, { provider: 'coord-owner', model: 'mock' }, { cwd })
+  const reviewer = await createTestAgent(ctx, reviewerId, { provider: 'coord-reviewer', model: 'mock' }, { cwd })
   owner.followup(createUserMessage({ content: [{ type: 'text', text: 'Coordinate the authorized shared validation work before editing.' }], source: { kind: 'user' } }))
   await observed.promise
   await owner.whenIdle()
@@ -292,7 +294,7 @@ it('loads the configured fleet with real workspace creation, delivery, inspectio
     })
   )
   ctx.llm.registerAdapter(['busy-owner'], new MockAdapter([toolCallResponse('hold-1', 'hold_busy_work', {}), () => textResponse('finished busy work')]))
-  const busyOwner = await ctx.agentLoop.create(busyOwnerId, { provider: 'busy-owner', model: 'mock' }, { cwd: workspace.path })
+  const busyOwner = await createTestAgent(ctx, busyOwnerId, { provider: 'busy-owner', model: 'mock' }, { cwd })
   busyOwner.followup(createUserMessage({ content: [{ type: 'text', text: 'Start long task.' }], source: { kind: 'user' } }))
   await workStarted.promise
   try {

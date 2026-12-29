@@ -30,9 +30,9 @@ const MANIFEST = join(ROOT, 'package.json')
 const SOURCE = join(ROOT, 'src')
 
 /** The oldest host release this plugin runs on. */
-const FLOOR = '0.3.0-rc.1'
+const FLOOR = '0.4.0-rc.1'
 /** Exclusive ceiling: the next host major line, prereleases included. */
-const CEILING = '0.4.0-0'
+const CEILING = '0.5.0-0'
 /** One string every consumer-facing host pin carries. */
 const WINDOW = '>=' + FLOOR + ' <' + CEILING
 
